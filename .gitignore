@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# User config and data — never commit
+DAILY-PLAN.md
+
+# Legacy startup files
+start.bat
+start_hidden.vbs
+
+# Node (for future React build)
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db

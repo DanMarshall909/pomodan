@@ -1,0 +1,59 @@
+# Pomodan config — copied to ~/.pomodan/config.toml on first run by setup.py.
+# Edit that copy; this file is the template.
+
+[paths]
+# Where DAILY-PLAN.md and the pomodoro log live. Expands ~ and env vars.
+plan_dir = "~/.pomodan"
+
+# Root of your code repos (used by prompts to find tour-store, etc.).
+code_dir = "~/code"
+
+# Where Claude Code stores its per-project JSONL session logs.
+# Default matches Claude Code's convention.
+claude_projects_dir = "~/.claude/projects"
+
+# Optional: where to find prompt overrides. Leave empty to use bundled prompts/ in the repo.
+prompts_dir = ""
+
+# Sound to play when a break popup appears. Leave empty for the system default beep.
+notification_sound = ""
+
+# Sound to play when the break popup closes (break is over). Leave empty for system default.
+break_end_sound = ""
+
+[schedule]
+# Short breaks fire on these minutes of each hour within work hours.
+short_break_minutes = [0, 30]
+
+# Long breaks fire on these hours at long_break_minute (e.g. 11:07, 13:07, 15:07).
+long_break_hours = [11, 13, 15]
+long_break_minute = 7
+
+# Day planner fires once per weekday at this time (no-op if DAILY-PLAN.md for today exists).
+day_planner_hour = 9
+day_planner_minute = 0
+day_planner_weekdays_only = true
+
+# Only fire breaks inside this window.
+work_hour_start = 9
+work_hour_end = 17
+
+# Timezone. "local" = system local. Or IANA name like "Australia/Sydney".
+timezone = "local"
+
+[claude]
+# Path to Claude Code CLI. "claude" = first one on PATH.
+command = "claude"
+
+# Max seconds to wait for claude -p to return before falling back.
+timeout_seconds = 180
+
+# Extra args passed to every invocation. --dangerously-skip-permissions lets
+# the automated runs use Read/Bash without pausing for approval prompts.
+extra_args = ["--dangerously-skip-permissions"]
+
+[user]
+# Used by prompts to personalise the briefing.
+name = "Dan Marshall"
+# Optional short name used where the full name is too formal.
+short_name = "Dan"
