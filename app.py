@@ -27,13 +27,20 @@ APP_ENTRY = Path(__file__).resolve()
 sys.path.insert(0, str(APP_ENTRY.parent))  # allow `from pomodan import ...`
 
 from pomodan import config as config_mod
-from pomodan import coach, popup, scheduler, tray
+from pomodan import coach, popup, scheduler, session_log, tray
 from pomodan.platform_shim import acquire_singleton
 
 
 def _run_coach(cfg, prompt_name: str) -> tuple[str, str]:
     """Run a prompt through claude -p. Returns (briefing, error)."""
     result = coach.run(cfg, prompt_name)
+    session_log.log(cfg, {
+        "event": "coach_run",
+        "prompt": prompt_name,
+        "ok": result.ok,
+        "error": result.error,
+        "briefing_words": len(result.text.split()),
+    })
     if result.ok:
         return result.text, ""
     return result.text, result.error
@@ -56,8 +63,8 @@ def cmd_plan(cfg) -> None:
 
 
 def cmd_startup(cfg) -> None:
-    # Lightweight session-start popup — reads existing plan, no coach call.
-    popup.show_break(cfg, "startup", briefing="", coach_error="")
+    briefing, err = _run_coach(cfg, "standup")
+    popup.show_break(cfg, "startup", briefing=briefing, coach_error=err)
 
 
 def cmd_dry_run_coach(cfg, kind: str) -> int:

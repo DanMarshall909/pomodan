@@ -10,6 +10,9 @@ build/
 # User config and data — never commit
 DAILY-PLAN.md
 
+# Per-user Claude Code state (tool permissions, local settings)
+.claude/
+
 # Legacy startup files
 start.bat
 start_hidden.vbs

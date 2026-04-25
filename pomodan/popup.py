@@ -9,12 +9,28 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from datetime import datetime
 from pathlib import Path
 
 from .config import Config
 from .plan import DailyPlan, QUADRANTS
 from .platform_shim import play_notification_sound, open_file
+from . import coach, session_log
+
+
+def _parse_standup(text: str) -> dict | None:
+    """Extract did/gonna/til from ---SECTION--- delimited standup output.
+
+    Returns whatever sections matched; the browser renders only populated
+    blocks, so a quiet-day standup with no TIL still surfaces.
+    """
+    sections = {}
+    for key, label in [("did", "DID"), ("gonna", "GONNA"), ("til", "TIL")]:
+        m = re.search(rf"---{label}---\s*([\s\S]+?)(?=---(?:DID|GONNA|TIL)---|$)", text)
+        if m:
+            sections[key] = m.group(1).strip()
+    return sections or None
 
 
 NUDGES = [
@@ -70,6 +86,8 @@ class BreakAPI:
                 "quadrant_color": QUADRANTS[q]["color"],
             })
 
+        standup = _parse_standup(self.briefing) if self.break_type == "startup" else None
+
         payload = {
             "break_type": self.break_type,
             "time": datetime.now().strftime("%H:%M"),
@@ -81,6 +99,7 @@ class BreakAPI:
             "supporting_tasks": self.plan.supporting_tasks,
             "briefing": self.briefing,
             "coach_error": self.coach_error,
+            "standup": standup,
             "user_short_name": self.cfg.user.short_name,
             "ended_block": {
                 "task": ended.task,
@@ -90,6 +109,18 @@ class BreakAPI:
             } if ended else None,
         }
         return json.dumps(payload)
+
+    def send_goal_message(self, message: str) -> str:
+        """Run the goal-chat prompt with the user's message; return a short confirmation."""
+        result = coach.run(self.cfg, "goal-chat", context_extra={"user_message": message})
+        session_log.log(self.cfg, {
+            "event": "goal_chat",
+            "break_type": self.break_type,
+            "user_message": message,
+            "coach_reply": result.text,
+            "ok": result.ok,
+        })
+        return result.text if result.ok else f"(error: {result.error})"
 
     def respond(self, choice: str) -> None:
         """User clicked a response button."""
@@ -105,6 +136,11 @@ class BreakAPI:
                 self.plan.add_log(f"- **{now} SESSION START** — {choice}.")
             else:
                 self.plan.add_log(f"- **{now}** — Short break taken. {choice}")
+        session_log.log(self.cfg, {
+            "event": "break_response",
+            "break_type": self.break_type,
+            "choice": choice,
+        })
         self._close()
 
     def dismiss(self) -> None:

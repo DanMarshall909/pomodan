@@ -451,6 +451,90 @@
     .treat-panel { display: block; }
     .treat-bottom { display: none !important; }
   }
+
+  /* ── Goal chat ── */
+  .goal-chat { margin-top: 16px; margin-bottom: 4px; }
+  .goal-input {
+    width: 100%;
+    padding: 10px 14px;
+    background: rgba(40, 20, 8, 0.60);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(160, 100, 50, 0.28);
+    border-radius: 8px;
+    color: #f0dfc8;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .goal-input::placeholder { color: #5a3a24; }
+  .goal-input:focus { border-color: rgba(212, 130, 42, 0.5); }
+  .goal-response {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #c4a882;
+    padding: 8px 12px;
+    background: rgba(40, 20, 8, 0.45);
+    border-left: 2px solid #d4832a;
+    border-radius: 6px;
+  }
+  .goal-response.hidden { display: none; }
+  .goal-response.sending { color: #7a5a3a; font-style: italic; }
+
+  /* ── Standup ── */
+  .standup-section { margin-bottom: 20px; }
+  .standup-block {
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    background: rgba(40, 20, 8, 0.55);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(160, 100, 50, 0.18);
+    border-radius: 8px;
+    position: relative;
+  }
+  .standup-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #8a6448;
+    margin-bottom: 6px;
+  }
+  .standup-text { font-size: 13px; color: #e0cbb0; line-height: 1.55; }
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 3px 8px;
+    font-size: 10px;
+    font-family: inherit;
+    background: rgba(212, 130, 42, 0.18);
+    color: #d4832a;
+    border: 1px solid rgba(212, 130, 42, 0.3);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .copy-btn:hover  { background: rgba(212, 130, 42, 0.3); transform: none; filter: none; }
+  .copy-btn:active { transform: none; filter: none; }
+  .copy-all-btn {
+    width: 100%;
+    padding: 8px 14px;
+    font-size: 11px;
+    font-family: inherit;
+    background: rgba(212, 130, 42, 0.12);
+    color: #d4a244;
+    border: 1px solid rgba(212, 130, 42, 0.25);
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    margin-top: 4px;
+    transition: background 0.15s;
+  }
+  .copy-all-btn:hover  { background: rgba(212, 130, 42, 0.22); transform: none; filter: none; }
+  .copy-all-btn:active { transform: none; filter: none; }
 </style>
 </head>
 <body>
@@ -565,6 +649,68 @@
     return '<div class="coach-error">⚠ Coach offline: ' + escapeHtml(err) + '</div>';
   }
 
+  function goalChatHtml() {
+    return '<div class="goal-chat">' +
+      '<input class="goal-input" id="goal-input" type="text" placeholder="Tell the coach something… (Enter to send)" />' +
+      '<div class="goal-response hidden" id="goal-response"></div>' +
+      '</div>';
+  }
+
+  async function sendGoalMessage() {
+    const input = document.getElementById('goal-input');
+    const resp  = document.getElementById('goal-response');
+    const msg   = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+    resp.className = 'goal-response sending';
+    resp.textContent = 'Updating plan…';
+    try {
+      const reply = await window.pywebview.api.send_goal_message(msg);
+      resp.className = 'goal-response';
+      resp.textContent = reply;
+    } catch (e) {
+      resp.className = 'goal-response';
+      resp.textContent = '(error — try again)';
+    }
+  }
+
+  function copyToClipboard(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    });
+  }
+
+  function standupHtml(standup) {
+    if (!standup) return '';
+    const { did, gonna, til } = standup;
+    if (!did && !gonna && !til) return '';
+
+    const allText = [
+      did   ? 'Did: '       + did   : '',
+      gonna ? 'Gonna do: '  + gonna : '',
+      til   ? 'TIL: '       + til   : '',
+    ].filter(Boolean).join('\n');
+
+    function block(label, text) {
+      if (!text) return '';
+      return '<div class="standup-block">' +
+        '<div class="standup-label">' + label + '</div>' +
+        '<div class="standup-text">' + escapeHtml(text) + '</div>' +
+        '<button class="copy-btn" onclick=\'copyToClipboard(' + JSON.stringify(text) + ', this)\'>Copy</button>' +
+        '</div>';
+    }
+
+    return '<div class="standup-section">' +
+      '<div class="section-label">Standup</div>' +
+      block('Did', did) +
+      block('Gonna do', gonna) +
+      block('TIL', til) +
+      '<button class="copy-all-btn" onclick=\'copyToClipboard(' + JSON.stringify(allText) + ', this)\'>Copy all</button>' +
+      '</div>';
+  }
+
   function progressBarHtml(blocks) {
     return blocks.map(b =>
       '<div class="seg ' + segClass(b.status) + '" title="Block ' + b.number + ': ' + b.task + '"></div>'
@@ -602,6 +748,7 @@
 
     html += coachErrorHtml(d.coach_error);
     html += briefingHtml(d.briefing, 'short');
+    html += goalChatHtml();
     html += '<div class="nudge">' + d.nudge + '</div>';
 
     if (d.plan_loaded) {
@@ -646,6 +793,7 @@
 
     html += coachErrorHtml(d.coach_error);
     html += briefingHtml(d.briefing, 'long');
+    html += goalChatHtml();
     html += '<div class="nudge long">' + d.nudge + '</div>';
 
     if (d.plan_loaded) {
@@ -705,6 +853,10 @@
 
     html += '<div class="nudge startup">' + d.nudge + '</div>';
 
+    if (d.standup) html += standupHtml(d.standup);
+
+    html += goalChatHtml();
+
     html += '<div class="buttons">' +
       '<button class="btn-primary startup" onclick="respond(\'Looks good\')">' +
         'Looks good — let\'s go<div class="btn-desc">Goals confirmed, starting the session</div></button>' +
@@ -746,6 +898,14 @@
         main.innerHTML = renderLong(d);
         bar.classList.add('long');
         startTimer(900);
+      }
+
+      // Wire goal chat input
+      const goalInput = document.getElementById('goal-input');
+      if (goalInput) {
+        goalInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); sendGoalMessage(); }
+        });
       }
 
       // Populate treat panel (left column on wide screens)

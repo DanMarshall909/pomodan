@@ -12,23 +12,19 @@ If the file is missing or from a different day, skip the plan reference and go s
 
 ## Step 2 — Read {{ user_short_name }}'s Claude Code session logs (PRIMARY signal)
 
-{{ user_short_name }} does his real work in his IDE terminal via Claude Code CLI. Claude Code writes every prompt, response, and tool call to JSONL files on disk at:
+{{ user_short_name }} does his real work in his IDE terminal via Claude Code CLI. The following sessions were active in the last 90 minutes (pre-computed by the app):
 
-  `{{ claude_projects_dir }}`
-
-Each working directory is a subfolder (e.g. `c--code-tour-store`). Inside, each `.jsonl` is one session — one JSON event per line.
+{{ recent_sessions }}
 
 Procedure (keep it LIGHT — this is a short break):
-1. `ls -lt {{ claude_projects_dir }}/` — find the most-recently-touched project folder.
-2. Take the most-recently-modified `.jsonl` in that folder.
-3. `tail -c 8000 <file>` — read the tail. Parse last ~10 events: timestamp, role, short tool name + args, or text snippet. Skip internal fields.
-4. Headline only — what file, what test, what command — not a full transcript.
+1. For each JSONL listed above, `tail -c 8000 <path>` — parse the last ~10 events: timestamp, role, tool name + short args, or text snippet. Skip internal fields.
+2. Headline only per repo — what file, what test, what command — not a full transcript.
 
 Timestamps in JSONL are UTC. Convert to local when referencing times.
 
 ## Step 3 — Corroborate with git (optional, quick)
 
-`cd` into the active repo and run:
+For each repo path listed above, `cd` into it and run:
 - `git branch --show-current`
 - `git status --short | head -10`
 

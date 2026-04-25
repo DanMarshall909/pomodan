@@ -14,9 +14,11 @@ Today is {{ today_long }}. Current time: {{ now_hm }}.
 
 Inspect {{ user_short_name }}'s recent work to pick a main goal.
 
-Recent Claude Code sessions (most-recently-touched first):
-- `ls -lt {{ claude_projects_dir }}/` — find active project folders
-- For the top 2-3, `tail -c 10000 <latest .jsonl>` and note what was in-flight
+Recent Claude Code sessions — all active projects with their JSONL paths (pre-computed):
+
+{{ code_projects }}
+
+Check file mtimes on the JSONL dirs above. For the 2-3 most recently touched, `tail -c 10000 <latest .jsonl>` and note what was in-flight.
 
 Recent git activity across likely work repos:
 - For each promising repo in `{{ code_dir }}/`:

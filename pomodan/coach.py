@@ -35,6 +35,78 @@ def _render(template: str, context: dict[str, str]) -> str:
     return re.sub(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}", sub, template)
 
 
+def _path_to_slug(p: Path) -> str:
+    """Convert a Windows absolute Path to its Claude project slug (e.g. C--code-tour-store)."""
+    drive_letter = p.drive[0]
+    rest = "-".join(p.parts[1:])
+    return (drive_letter + "--" + rest).replace(" ", "-")
+
+
+def _build_slug_map(code_dir: Path) -> dict[str, Path]:
+    """Map Claude slug names → Windows repo paths for all .claude subprojects."""
+    result: dict[str, Path] = {}
+    if not code_dir.is_dir():
+        return result
+    for subdir in code_dir.iterdir():
+        if not subdir.is_dir() or not (subdir / ".claude").is_dir():
+            continue
+        slug = _path_to_slug(subdir)
+        result[slug] = subdir
+        alt = slug[0].swapcase() + slug[1:]
+        result.setdefault(alt, subdir)
+    return result
+
+
+def _recent_sessions(claude_projects_dir: Path, code_dir: Path, window_minutes: int = 90) -> str:
+    """Return a formatted list of recently-active JSONL sessions for template injection."""
+    cutoff = _dt.datetime.now().timestamp() - window_minutes * 60
+    entries: list[tuple[float, Path]] = []
+    if not claude_projects_dir.is_dir():
+        return "(claude projects dir not found)"
+    for folder in claude_projects_dir.iterdir():
+        if not folder.is_dir():
+            continue
+        jsonl_files = sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not jsonl_files:
+            continue
+        newest = jsonl_files[0]
+        if newest.stat().st_mtime >= cutoff:
+            entries.append((newest.stat().st_mtime, newest))
+    if not entries:
+        return "(no sessions active in the last 90 minutes)"
+    entries.sort(reverse=True)
+    slug_map = _build_slug_map(code_dir)
+    lines = []
+    for _, jsonl in entries[:3]:
+        folder_name = jsonl.parent.name
+        repo = slug_map.get(folder_name)
+        repo_label = str(repo) if repo else folder_name
+        lines.append(f"- JSONL: `{jsonl}`  (repo: `{repo_label}`)")
+    return "\n".join(lines)
+
+
+def _code_projects(code_dir: Path, claude_projects_dir: Path) -> str:
+    """List all .claude subprojects under code_dir with their JSONL dirs."""
+    if not code_dir.is_dir():
+        return "(code_dir not found)"
+    lines = []
+    for subdir in sorted(code_dir.iterdir(), key=lambda p: p.name.lower()):
+        if not subdir.is_dir() or not (subdir / ".claude").is_dir():
+            continue
+        slug = _path_to_slug(subdir)
+        jsonl_dir: Path | None = None
+        for variant in (slug, slug[0].swapcase() + slug[1:]):
+            candidate = claude_projects_dir / variant
+            if candidate.is_dir():
+                jsonl_dir = candidate
+                break
+        if jsonl_dir:
+            lines.append(f"- `{subdir}` → JSONL: `{jsonl_dir}`")
+        else:
+            lines.append(f"- `{subdir}` (no Claude session history)")
+    return "\n".join(lines) if lines else "(no Claude projects found)"
+
+
 def _context(cfg: Config, extra: dict[str, str] | None = None) -> dict[str, str]:
     now = _dt.datetime.now()
     ctx = {
@@ -47,6 +119,8 @@ def _context(cfg: Config, extra: dict[str, str] | None = None) -> dict[str, str]
         "now_iso": now.isoformat(timespec="seconds"),
         "now_hm": now.strftime("%H:%M"),
         "today_long": now.strftime("%A %d %B %Y").replace(" 0", " "),
+        "recent_sessions": _recent_sessions(cfg.paths.claude_projects_dir, cfg.paths.code_dir),
+        "code_projects": _code_projects(cfg.paths.code_dir, cfg.paths.claude_projects_dir),
     }
     if extra:
         ctx.update(extra)

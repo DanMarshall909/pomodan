@@ -12,17 +12,16 @@ Read `{{ plan_file }}`. Note the main goal, all block statuses so far, the full 
 
 ## Step 2 — Read {{ user_short_name }}'s Claude Code session logs (PRIMARY signal)
 
-{{ user_short_name }} does his real work in his IDE terminal via Claude Code CLI. Claude Code writes every prompt, response, and tool call to JSONL files on disk at:
+{{ user_short_name }} does his real work in his IDE terminal via Claude Code CLI. All active code projects and their Claude session JSONL paths (pre-computed):
 
-  `{{ claude_projects_dir }}`
+{{ code_projects }}
 
-Each working directory is a subfolder (e.g. `c--code-tour-store`, `C--code-hero-platform`). Inside, each `.jsonl` file is one session — one JSON event per line.
+Each `.jsonl` file is one session — one JSON event per line.
 
 Procedure:
-1. `ls -lt {{ claude_projects_dir }}/` — find all project folders, sorted by recent activity.
-2. Identify 1-3 folders matching the repo(s) from Step 1, plus any other folder with a `.jsonl` modified in the last ~2 hours.
-3. For each, take the most-recently-modified `.jsonl`. `tail -c 20000 <file>` and parse the last ~15-25 events: timestamp, role, text content (truncated), tool name + short args, or tool result summary.
-4. Also glance at the first lines of the file to see what {{ user_short_name }} asked for initially — that's the arc's starting intent.
+1. From the list above, identify 1-3 projects with recent JSONL activity (check file mtimes — focus on those modified in the last ~2 hours).
+2. For each, take the most-recently-modified `.jsonl`. `tail -c 20000 <file>` and parse the last ~15-25 events: timestamp, role, text content (truncated), tool name + short args, or tool result summary.
+3. Also glance at the first lines of the file to see what {{ user_short_name }} asked for initially — that's the arc's starting intent.
 
 Build a concrete picture: what was he asking Claude to do, what files got edited, what tests ran, what commands executed, where did it drift or succeed.
 
