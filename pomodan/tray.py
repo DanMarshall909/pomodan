@@ -36,6 +36,7 @@ def create(app_entry: Path):
     def on_short(icon, item): _launch(app_entry, "--short")
     def on_long(icon, item): _launch(app_entry, "--long")
     def on_plan(icon, item): _launch(app_entry, "--plan")
+    def on_reflect(icon, item): _launch(app_entry, "--reflect")
     def on_startup(icon, item): _launch(app_entry, "--startup")
     def on_silence_30(icon, item): silence_for(30)
     def on_silence_60(icon, item): silence_for(60)
@@ -55,6 +56,7 @@ def create(app_entry: Path):
             pystray.MenuItem("Long Break Now", on_long),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Plan Today", on_plan),
+            pystray.MenuItem("Reflect Now", on_reflect),
             pystray.MenuItem("Goals Check", on_startup),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Silence", pystray.Menu(

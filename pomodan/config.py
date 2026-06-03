@@ -51,6 +51,9 @@ class Schedule:
     day_planner_hour: int
     day_planner_minute: int
     day_planner_weekdays_only: bool
+    daily_reflect_hour: int
+    daily_reflect_minute: int
+    daily_reflect_weekdays_only: bool
     work_hour_start: int
     work_hour_end: int
     timezone: str
@@ -130,6 +133,9 @@ def load(config_path: Path | None = None) -> Config:
         day_planner_hour=int(s.get("day_planner_hour", 9)),
         day_planner_minute=int(s.get("day_planner_minute", 0)),
         day_planner_weekdays_only=bool(s.get("day_planner_weekdays_only", True)),
+        daily_reflect_hour=int(s.get("daily_reflect_hour", 17)),
+        daily_reflect_minute=int(s.get("daily_reflect_minute", 0)),
+        daily_reflect_weekdays_only=bool(s.get("daily_reflect_weekdays_only", True)),
         work_hour_start=int(s.get("work_hour_start", 9)),
         work_hour_end=int(s.get("work_hour_end", 17)),
         timezone=str(s.get("timezone", "local")),

@@ -9,6 +9,7 @@ The prompt markdown files are rendered as Jinja-lite templates — we substitute
 from __future__ import annotations
 
 import datetime as _dt
+import json as _json
 import os
 import re
 import subprocess
@@ -107,8 +108,185 @@ def _code_projects(code_dir: Path, claude_projects_dir: Path) -> str:
     return "\n".join(lines) if lines else "(no Claude projects found)"
 
 
+def _jsonl_delta(claude_projects_dir: Path, since_hhmm: str, max_events: int = 12) -> str:
+    """Return events newer than today's `since_hhmm` (local) from the most-recently-modified JSONL.
+
+    Pre-computing this in Python lets the short-break prompt skip a Bash tool call,
+    which saves a model turn. Returns formatted markdown bullets, or a sentinel
+    string if nothing useful is available.
+    """
+    if not claude_projects_dir.is_dir():
+        return "(claude projects dir not found)"
+
+    newest: tuple[float, Path] | None = None
+    for folder in claude_projects_dir.iterdir():
+        if not folder.is_dir():
+            continue
+        for jsonl in folder.glob("*.jsonl"):
+            mtime = jsonl.stat().st_mtime
+            if newest is None or mtime > newest[0]:
+                newest = (mtime, jsonl)
+
+    if newest is None:
+        return "(no recent sessions)"
+
+    jsonl_path = newest[1]
+
+    today = _dt.date.today()
+    if since_hhmm and re.match(r"^\d{2}:\d{2}$", since_hhmm):
+        local_cutoff = _dt.datetime.combine(today, _dt.time.fromisoformat(since_hhmm))
+    else:
+        local_cutoff = _dt.datetime.combine(today, _dt.time(0, 0))
+    utc_cutoff = local_cutoff.astimezone(_dt.timezone.utc)
+
+    size = jsonl_path.stat().st_size
+    with open(jsonl_path, "rb") as f:
+        if size > 4000:
+            f.seek(size - 4000)
+            f.readline()  # discard partial first line
+        chunk = f.read().decode("utf-8", errors="ignore")
+
+    bullets: list[str] = []
+    for line in chunk.splitlines():
+        if not line.strip():
+            continue
+        try:
+            d = _json.loads(line)
+        except Exception:
+            continue
+        ts = d.get("timestamp", "")
+        if not ts:
+            continue
+        try:
+            event_dt = _dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if event_dt < utc_cutoff:
+            continue
+        local = event_dt.astimezone()
+        hhmm = local.strftime("%H:%M")
+        summary = _summarise_event(d)
+        if summary:
+            bullets.append(f"- **{hhmm}** {summary}")
+
+    if not bullets:
+        return f"(no new activity since {since_hhmm or 'morning'})"
+
+    return "\n".join(bullets[-max_events:])
+
+
+def _summarise_event(d: dict) -> str:
+    """One-line summary of a JSONL event for the activity delta. Returns '' to skip."""
+    msg = d.get("message")
+    if not isinstance(msg, dict):
+        return ""
+    role = msg.get("role", "")
+    content = msg.get("content", "")
+    text = ""
+    if isinstance(content, list):
+        for c in content:
+            if not isinstance(c, dict):
+                continue
+            ctype = c.get("type")
+            if ctype == "text":
+                text = (c.get("text") or "").strip()
+                break
+            if ctype == "tool_use":
+                tool = c.get("name", "?")
+                inp = c.get("input") or {}
+                hint = inp.get("file_path") or inp.get("command") or inp.get("pattern") or ""
+                text = f"[tool: {tool}] {str(hint)[:80]}".strip()
+                break
+            if ctype == "tool_result":
+                # Skip — too noisy and usually large
+                return ""
+    elif isinstance(content, str):
+        text = content.strip()
+
+    if not text:
+        return ""
+    if text.startswith("<") or "system-reminder" in text:
+        return ""
+    text = text.replace("\n", " ").replace("\r", " ")
+    text = re.sub(r"\s+", " ", text)
+    if len(text) > 160:
+        text = text[:157] + "..."
+    if role == "user":
+        return f"user: {text}"
+    if role == "assistant":
+        return f"asst: {text}"
+    return text
+
+
+_LOG_PREFIX_RE = re.compile(r"^\s*LOG\s*:\s*(.+?)\s*$", re.IGNORECASE)
+
+
+def split_log_and_message(response: str) -> tuple[str | None, str]:
+    """Parse a coach response of form:
+
+        LOG: - **HH:MM** ... [Q?]
+        ---
+        <popup body>
+
+    Returns (log_bullet_text, popup_body). If no LOG: line is found, returns
+    (None, full_response_stripped) so the popup still shows something.
+    """
+    if not response:
+        return None, ""
+
+    lines = response.splitlines()
+    log_text: str | None = None
+    body_start = 0
+    for i, line in enumerate(lines):
+        m = _LOG_PREFIX_RE.match(line)
+        if m:
+            log_text = m.group(1).strip()
+            body_start = i + 1
+            break
+
+    if log_text is None:
+        return None, response.strip()
+
+    while body_start < len(lines):
+        s = lines[body_start].strip()
+        if s == "" or s == "---":
+            body_start += 1
+            continue
+        break
+
+    body = "\n".join(lines[body_start:]).strip()
+    return log_text, body
+
+
+def _pomodoro_log_excerpt(plan_file: Path, n: int = 8) -> tuple[str, str]:
+    """Return (last-N-log-entries-as-markdown, last-timestamp-HHMM-or-empty).
+
+    The Pomodoro Log section accumulates one bullet per break + recalibration.
+    Treating it as the running summary lets each break read what it already knows
+    about today instead of re-tailing JSONL from scratch every cycle.
+    """
+    if not plan_file.exists():
+        return "(no plan file yet)", ""
+    raw = plan_file.read_text(encoding="utf-8")
+    m = re.search(r"##\s*Pomodoro Log\s*\n((?:[ \t]*-[^\n]*\n?)+)", raw)
+    if not m:
+        return "(no log entries yet today)", ""
+    entries = [line for line in m.group(1).splitlines() if line.strip().startswith("-")]
+    if not entries:
+        return "(no log entries yet today)", ""
+    excerpt = "\n".join(entries[-n:])
+    last_ts = ""
+    for entry in reversed(entries):
+        ts = re.search(r"\*\*(\d{2}:\d{2})", entry)
+        if ts:
+            last_ts = ts.group(1)
+            break
+    return excerpt, last_ts
+
+
 def _context(cfg: Config, extra: dict[str, str] | None = None) -> dict[str, str]:
     now = _dt.datetime.now()
+    log_excerpt, last_log_time = _pomodoro_log_excerpt(cfg.paths.plan_file)
     ctx = {
         "plan_file": str(cfg.paths.plan_file),
         "plan_dir": str(cfg.paths.plan_dir),
@@ -121,6 +299,9 @@ def _context(cfg: Config, extra: dict[str, str] | None = None) -> dict[str, str]
         "today_long": now.strftime("%A %d %B %Y").replace(" 0", " "),
         "recent_sessions": _recent_sessions(cfg.paths.claude_projects_dir, cfg.paths.code_dir),
         "code_projects": _code_projects(cfg.paths.code_dir, cfg.paths.claude_projects_dir),
+        "pomodoro_log_excerpt": log_excerpt,
+        "last_log_time": last_log_time or "morning",
+        "jsonl_delta": _jsonl_delta(cfg.paths.claude_projects_dir, last_log_time),
     }
     if extra:
         ctx.update(extra)
@@ -135,11 +316,20 @@ def load_prompt(cfg: Config, name: str, context_extra: dict[str, str] | None = N
     return _render(path.read_text(encoding="utf-8"), _context(cfg, context_extra))
 
 
-def run(cfg: Config, prompt_name: str, context_extra: dict[str, str] | None = None) -> CoachResult:
+def run(
+    cfg: Config,
+    prompt_name: str,
+    context_extra: dict[str, str] | None = None,
+    extra_cli_args: list[str] | None = None,
+) -> CoachResult:
     """Invoke `claude -p "<prompt>"` and return the text result.
 
     The prompt is piped via stdin to avoid shell-arg length limits.
     Non-zero return codes → CoachResult.ok=False with stderr in .error.
+
+    `extra_cli_args` are appended after the configured `cfg.claude.extra_args` so
+    callers can layer per-prompt CLI flags (e.g. `--tools ""` to disable tools
+    on a text-only short-break path).
     """
     try:
         prompt = load_prompt(cfg, prompt_name, context_extra)
@@ -147,6 +337,8 @@ def run(cfg: Config, prompt_name: str, context_extra: dict[str, str] | None = No
         return CoachResult(ok=False, text="", error=str(e))
 
     cmd = [cfg.claude.command, "-p", *cfg.claude.extra_args]
+    if extra_cli_args:
+        cmd.extend(extra_cli_args)
 
     # On Windows, don't spawn a console window for the child.
     creationflags = 0

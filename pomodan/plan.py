@@ -52,6 +52,12 @@ class Block:
 
 
 @dataclass
+class Task:
+    text: str
+    done: bool = False
+
+
+@dataclass
 class Progress:
     total: int = 0
     done: int = 0
@@ -70,7 +76,12 @@ class DailyPlan:
         self.loaded: bool = False
         self.main_goal: str = ""
         self.blocks: list[Block] = []
-        self.supporting_tasks: list[str] = []
+        self.tasks: list[Task] = []
+
+    @property
+    def supporting_tasks(self) -> list[str]:
+        """Backward-compat shim — old callers used a flat list of strings."""
+        return [t.text for t in self.tasks]
 
     def load(self) -> bool:
         if not self.plan_file.exists():
@@ -94,14 +105,28 @@ class DailyPlan:
         if m:
             self.main_goal = m.group(1).strip()
 
-        # Parse supporting tasks.
-        self.supporting_tasks = []
-        tasks_match = re.search(r"## Supporting Tasks\s*\n((?:- .+\n?)+)", self.raw)
+        # Parse tasks (checkbox bullets under ## Tasks or ## Supporting Tasks).
+        # Accepts: "- [ ] foo", "- [x] foo", "- [X] foo", or plain "- foo".
+        self.tasks = []
+        tasks_match = re.search(
+            r"##\s*(?:Supporting\s+)?Tasks\s*\n((?:[ \t]*-[^\n]*\n?)+)",
+            self.raw,
+        )
         if tasks_match:
             for line in tasks_match.group(1).splitlines():
-                task = line.lstrip("- ").strip()
-                if task:
-                    self.supporting_tasks.append(task)
+                stripped = line.strip()
+                if not stripped.startswith("-"):
+                    continue
+                body = stripped[1:].lstrip()
+                done = False
+                cb = re.match(r"\[([ xX])\]\s*(.*)", body)
+                if cb:
+                    done = cb.group(1).lower() == "x"
+                    text = cb.group(2).strip()
+                else:
+                    text = body
+                if text:
+                    self.tasks.append(Task(text=text, done=done))
 
         # Parse time block table.
         self.blocks = []
@@ -172,3 +197,85 @@ class DailyPlan:
             raw = raw.rstrip() + f"\n{entry}\n"
             self.plan_file.write_text(raw, encoding="utf-8")
             self.raw = raw
+
+    # ── Task mutations ─────────────────────────────────────────────────
+    # All four mutators rewrite the "## (Supporting )?Tasks" section to match
+    # `self.tasks`, then re-load. The popup re-fetches tasks after each call
+    # so order/state stays in sync.
+
+    def toggle_task(self, index: int) -> None:
+        if 0 <= index < len(self.tasks):
+            self.tasks[index].done = not self.tasks[index].done
+            self._write_tasks()
+
+    def add_task(self, text: str) -> None:
+        text = (text or "").strip()
+        if not text:
+            return
+        self.tasks.append(Task(text=text, done=False))
+        self._write_tasks()
+
+    def move_task(self, index: int, direction: int) -> None:
+        """direction: -1 = up, +1 = down. No-op at boundaries."""
+        n = len(self.tasks)
+        if not (0 <= index < n):
+            return
+        target = index + direction
+        if not (0 <= target < n):
+            return
+        self.tasks[index], self.tasks[target] = self.tasks[target], self.tasks[index]
+        self._write_tasks()
+
+    def reorder_task(self, from_index: int, to_index: int) -> None:
+        """Move task at from_index to to_index in one step (drag-and-drop)."""
+        n = len(self.tasks)
+        if not (0 <= from_index < n):
+            return
+        # Clamp drop position; insertion-into-list semantics (post-removal index).
+        to_index = max(0, min(to_index, n - 1))
+        if from_index == to_index:
+            return
+        item = self.tasks.pop(from_index)
+        self.tasks.insert(to_index, item)
+        self._write_tasks()
+
+    def remove_task(self, index: int) -> None:
+        if 0 <= index < len(self.tasks):
+            del self.tasks[index]
+            self._write_tasks()
+
+    def _format_tasks_section(self) -> str:
+        lines = []
+        for t in self.tasks:
+            mark = "x" if t.done else " "
+            lines.append(f"- [{mark}] {t.text}")
+        return "\n".join(lines) + ("\n" if lines else "")
+
+    def _write_tasks(self) -> None:
+        """Rewrite the tasks section in-place. Section header is preserved."""
+        if not self.plan_file.exists():
+            return
+        raw = self.plan_file.read_text(encoding="utf-8")
+        # Match "## Tasks" or "## Supporting Tasks" and the bullet block that follows.
+        # Stop at the next blank line followed by another heading (greedy on bullets).
+        pattern = re.compile(
+            r"(##\s*(?:Supporting\s+)?Tasks\s*\n)((?:[ \t]*-[^\n]*\n?)*)",
+            re.MULTILINE,
+        )
+        new_section = self._format_tasks_section()
+        if pattern.search(raw):
+            raw = pattern.sub(lambda m: m.group(1) + new_section, raw, count=1)
+        else:
+            # No section yet — insert after Main Goal, or append at end.
+            insertion = f"\n## Tasks\n{new_section}\n"
+            if "## Main Goal" in raw:
+                # Place after the Main Goal paragraph (next blank line).
+                mg = re.search(r"(##\s*Main Goal\s*\n[^\n]+\n)", raw)
+                if mg:
+                    raw = raw[:mg.end()] + insertion + raw[mg.end():]
+                else:
+                    raw = raw.rstrip() + "\n" + insertion
+            else:
+                raw = raw.rstrip() + "\n" + insertion
+        self.plan_file.write_text(raw, encoding="utf-8")
+        self.raw = raw

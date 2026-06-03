@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import Config
-from .plan import DailyPlan, QUADRANTS
+from .plan import DailyPlan, QUADRANTS, Task
 from .platform_shim import play_notification_sound, open_file
 from . import coach, session_log
 
@@ -96,7 +96,8 @@ class BreakAPI:
             "plan_loaded": self.plan.loaded,
             "progress": progress.__dict__,
             "blocks": blocks_data,
-            "supporting_tasks": self.plan.supporting_tasks,
+            "tasks": [{"text": t.text, "done": t.done} for t in self.plan.tasks],
+            "supporting_tasks": self.plan.supporting_tasks,  # legacy, kept for any callers
             "briefing": self.briefing,
             "coach_error": self.coach_error,
             "standup": standup,
@@ -109,6 +110,33 @@ class BreakAPI:
             } if ended else None,
         }
         return json.dumps(payload)
+
+    # ── Task panel mutations ───────────────────────────────────────────
+    # Each returns the updated tasks list as JSON so the JS can re-render
+    # without a full page reload.
+
+    def _tasks_json(self) -> str:
+        return json.dumps([{"text": t.text, "done": t.done} for t in self.plan.tasks])
+
+    def toggle_task(self, index: int) -> str:
+        self.plan.toggle_task(int(index))
+        return self._tasks_json()
+
+    def add_task(self, text: str) -> str:
+        self.plan.add_task(text)
+        return self._tasks_json()
+
+    def move_task(self, index: int, direction: int) -> str:
+        self.plan.move_task(int(index), int(direction))
+        return self._tasks_json()
+
+    def reorder_task(self, from_index: int, to_index: int) -> str:
+        self.plan.reorder_task(int(from_index), int(to_index))
+        return self._tasks_json()
+
+    def remove_task(self, index: int) -> str:
+        self.plan.remove_task(int(index))
+        return self._tasks_json()
 
     def send_goal_message(self, message: str) -> str:
         """Run the goal-chat prompt with the user's message; return a short confirmation."""

@@ -49,14 +49,12 @@
     width: 100%;
   }
 
-  /* On ultrawide, show sidebar; sidebar + main are centered as a group */
-  @media (min-width: 1400px) {
+  /* Task panel + goals inline both useful from 1100px+; below that, inline mode. */
+  @media (min-width: 1100px) {
     .sidebar { display: flex; }
     .goals-inline { display: none !important; }
   }
-
-  /* On laptop/small, hide sidebar, show inline goals */
-  @media (max-width: 1399px) {
+  @media (max-width: 1099px) {
     .sidebar { display: none !important; }
     .goals-inline { display: block; }
   }
@@ -104,7 +102,7 @@
     margin-bottom: 10px;
   }
 
-  /* ── Goals list (shared between sidebar + inline) ── */
+  /* ── Goals list (legacy, kept for short-break/startup flat lists) ── */
   .goals-list {
     list-style: none;
     padding: 0;
@@ -119,16 +117,16 @@
   }
   .goals-list li:last-child { border-bottom: none; }
   .goals-list li.highlight  { color: #e8b44a; }
-
-  /* Sidebar goals */
-  .sidebar .section-label { margin-bottom: 14px; }
-  .sidebar .goals-list li {
-    font-size: 13px;
-    padding: 8px 0;
-    border-bottom-color: rgba(120, 70, 30, 0.2);
+  .goals-list li.done {
+    color: #6b4a30;
+    text-decoration: line-through;
+    text-decoration-color: rgba(160, 100, 50, 0.5);
   }
 
-  /* Inline goals */
+  /* Sidebar — the task panel on the left (priority-ordered, tickable). */
+  .sidebar .section-label { margin-bottom: 12px; }
+
+  /* Inline goals (laptop / smaller screens) */
   .goals-inline {
     background: rgba(40, 20, 8, 0.55);
     backdrop-filter: blur(18px);
@@ -140,6 +138,161 @@
     margin-bottom: 18px;
   }
   .goals-inline .section-label { margin-bottom: 8px; }
+
+  /* ── Task panel (priority list: drag-to-reorder, tickable, addable) ── */
+
+  .sidebar { overflow-y: auto; }
+
+  /* Add row — sits at the top of the panel so it's the first thing the eye lands on. */
+  .task-add-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .task-add-input {
+    flex: 1;
+    padding: 9px 12px;
+    background: rgba(40, 20, 8, 0.65);
+    border: 1px solid rgba(212, 130, 42, 0.35);
+    border-radius: 6px;
+    color: #e0cbb0;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .task-add-input::placeholder { color: #8a6448; }
+  .task-add-input:focus {
+    border-color: rgba(212, 162, 68, 0.7);
+    box-shadow: 0 0 0 2px rgba(212, 162, 68, 0.15);
+  }
+  .task-add-btn {
+    padding: 0 14px;
+    background: rgba(212, 130, 42, 0.22);
+    color: #d4a244;
+    border: 1px solid rgba(212, 130, 42, 0.4);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .task-add-btn:hover {
+    background: rgba(212, 130, 42, 0.36);
+    transform: none;
+    filter: none;
+  }
+
+  .task-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 7px 6px 7px 4px;
+    border-bottom: 1px solid rgba(120, 70, 30, 0.18);
+    font-size: 12px;
+    line-height: 1.45;
+    cursor: grab;
+    border-radius: 4px;
+    border-top: 2px solid transparent;
+    border-bottom-width: 2px;
+    border-bottom-color: rgba(120, 70, 30, 0.18);
+    transition: background 0.12s;
+  }
+  .task-row:active { cursor: grabbing; }
+  .task-row:hover { background: rgba(80, 40, 15, 0.18); }
+
+  .task-row.dragging {
+    opacity: 0.4;
+    background: rgba(212, 130, 42, 0.10);
+  }
+  /* Drop indicator — a glowing line on the edge the row will dock against. */
+  .task-row.drop-above { border-top:    2px solid #d4a244; }
+  .task-row.drop-below { border-bottom: 2px solid #d4a244; }
+
+  .task-handle {
+    flex-shrink: 0;
+    color: #6b4a30;
+    font-size: 11px;
+    line-height: 1.4;
+    padding: 2px 2px 2px 0;
+    user-select: none;
+    cursor: grab;
+    letter-spacing: -1px;
+  }
+  .task-row:hover .task-handle { color: #c4a882; }
+
+  .task-check {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin-top: 3px;
+    cursor: pointer;
+    accent-color: #d4832a;
+  }
+  .task-text {
+    flex: 1;
+    color: #e0cbb0;
+    word-break: break-word;
+  }
+  .task-row.done .task-text {
+    color: #7a5a3a;
+    text-decoration: line-through;
+    text-decoration-color: rgba(160, 100, 50, 0.5);
+  }
+
+  .task-row-actions {
+    display: flex;
+    gap: 3px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .task-row:hover .task-row-actions,
+  .task-row:focus-within .task-row-actions { opacity: 0.75; }
+  .task-row .task-row-actions:hover { opacity: 1; }
+
+  .task-btn {
+    background: transparent;
+    border: 1px solid rgba(160, 100, 50, 0.25);
+    color: #c4a882;
+    width: 20px;
+    height: 16px;
+    padding: 0;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 10px;
+    line-height: 1;
+    font-family: inherit;
+    text-align: center;
+    transition: background 0.12s, color 0.12s;
+  }
+  .task-btn:hover {
+    background: rgba(212, 130, 42, 0.18);
+    color: #e8b44a;
+    transform: none;
+    filter: none;
+  }
+  .task-btn:active { transform: none; filter: brightness(0.9); }
+  .task-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .task-btn.delete:hover {
+    background: rgba(154, 74, 42, 0.22);
+    color: #e8a48a;
+    border-color: rgba(154, 74, 42, 0.45);
+  }
+
+  .task-empty {
+    font-size: 12px;
+    color: #7a5a3a;
+    font-style: italic;
+    padding: 8px 4px;
+  }
+
 
   /* ── Nudge ── */
   .nudge {
@@ -351,11 +504,56 @@
     border: 1px solid rgba(160, 100, 50, 0.15);
     border-left: 3px solid #c4622d;
     border-radius: 10px;
-    white-space: pre-wrap;
   }
   .briefing.short { border-left-color: #d4832a; font-size: 13px; padding: 14px 16px; }
   .briefing p { margin-bottom: 10px; }
   .briefing p:last-child { margin-bottom: 0; }
+
+  /* ── Markdown typography (briefing + treat) ── */
+  .briefing h2, .briefing h3, .briefing h4,
+  .treat h2, .treat h3, .treat h4 {
+    font-weight: 700;
+    color: #d4832a;
+    letter-spacing: 0.3px;
+    margin: 14px 0 6px 0;
+    line-height: 1.3;
+  }
+  .briefing h2, .treat h2 { font-size: 15px; }
+  .briefing h3, .treat h3 { font-size: 13px; }
+  .briefing h4, .treat h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #c4a882; }
+  .briefing > h2:first-child, .briefing > h3:first-child,
+  .treat > h2:first-child, .treat > h3:first-child { margin-top: 0; }
+
+  .briefing ul, .briefing ol,
+  .treat ul, .treat ol {
+    margin: 6px 0 10px 0;
+    padding-left: 22px;
+  }
+  .briefing li, .treat li { margin-bottom: 3px; line-height: 1.55; }
+  .briefing ul ul, .briefing ol ol, .treat ul ul, .treat ol ol { margin: 2px 0 2px 0; }
+
+  .briefing strong, .treat strong { color: #f0dfc8; font-weight: 700; }
+  .briefing em,     .treat em     { color: #d4a882; font-style: italic; }
+
+  .briefing code, .treat code {
+    background: rgba(80, 40, 15, 0.55);
+    border: 1px solid rgba(160, 100, 50, 0.25);
+    color: #e8b44a;
+    font-family: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+    font-size: 0.9em;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .briefing a, .treat a {
+    color: #d4a244;
+    text-decoration: underline;
+    text-decoration-color: rgba(212, 162, 68, 0.5);
+  }
+  .briefing a:hover, .treat a:hover {
+    color: #e8b44a;
+    text-decoration-color: rgba(232, 180, 74, 0.85);
+  }
   .briefing-label {
     font-size: 10px;
     font-weight: 700;
@@ -433,9 +631,9 @@
   /* ── Treat panel (left column on wide screens) ── */
   .treat-panel {
     display: none;
-    width: 300px;
+    width: 520px;
     flex-shrink: 0;
-    padding: 28px 20px;
+    padding: 32px 28px;
     border-right: 1px solid rgba(160, 100, 50, 0.15);
   }
 
@@ -542,8 +740,8 @@
 <div class="shell fade-in" id="shell" style="opacity:0;">
   <div class="treat-panel" id="treat-panel"></div>
   <div class="sidebar" id="sidebar">
-    <div class="section-label">Today's Goals</div>
-    <ul class="goals-list" id="sidebar-goals"></ul>
+    <div class="section-label">Today's Tasks</div>
+    <div id="sidebar-tasks"></div>
   </div>
   <div class="main" id="main">Loading...</div>
 </div>
@@ -561,11 +759,166 @@
   }
 
   function goalsListHtml(tasks) {
+    // Legacy renderer for places that still pass a flat list of strings.
     if (!tasks || tasks.length === 0) return '';
     return tasks.map(t => {
       const isReminder = t.startsWith('⚠');
-      return '<li class="' + (isReminder ? 'highlight' : '') + '">' + t + '</li>';
+      return '<li class="' + (isReminder ? 'highlight' : '') + '">' + renderInline(t) + '</li>';
     }).join('');
+  }
+
+  /* ── Task panel: tickable, drag-to-reorder, addable, deletable ── */
+
+  let _tasksState = [];
+  let _dragFromIdx = null;  // index of the row being dragged (within the same panel)
+
+  /* The add row gets a stable suffix per container so the inline+sidebar copies
+     don't collide on element IDs. */
+
+  function tasksPanelHtml(tasks, containerId) {
+    _tasksState = Array.isArray(tasks) ? tasks.slice() : [];
+    const n = _tasksState.length;
+    const inputId = 'task-add-input-' + containerId;
+    const btnId   = 'task-add-btn-'   + containerId;
+
+    const addRow =
+      '<div class="task-add-row">' +
+        '<input class="task-add-input" id="' + inputId + '" type="text" placeholder="+ Add a task…  (Enter)" />' +
+        '<button class="task-add-btn" id="' + btnId + '">Add</button>' +
+      '</div>';
+
+    if (!n) {
+      return addRow + '<div class="task-empty">No tasks yet — add one above.</div>';
+    }
+
+    const rows = _tasksState.map((t, i) => {
+      const upDisabled = i === 0 ? 'disabled' : '';
+      const dnDisabled = i === n - 1 ? 'disabled' : '';
+      const checked = t.done ? 'checked' : '';
+      const cls = 'task-row' + (t.done ? ' done' : '');
+      return '<li class="' + cls + '" data-idx="' + i + '" draggable="true">' +
+        '<span class="task-handle" title="Drag to reorder">⋮⋮</span>' +
+        '<input class="task-check" type="checkbox" ' + checked + ' onclick="onToggleTask(' + i + ')" />' +
+        '<div class="task-text">' + renderInline(t.text) + '</div>' +
+        '<div class="task-row-actions">' +
+          '<button class="task-btn" ' + upDisabled + ' title="Move up"   onclick="onMoveTask(' + i + ', -1)">▲</button>' +
+          '<button class="task-btn" ' + dnDisabled + ' title="Move down" onclick="onMoveTask(' + i + ',  1)">▼</button>' +
+          '<button class="task-btn delete" title="Delete" onclick="onRemoveTask(' + i + ')">✕</button>' +
+        '</div>' +
+        '</li>';
+    }).join('');
+
+    return addRow + '<ul class="task-list">' + rows + '</ul>';
+  }
+
+  function _wireAddRow(containerEl) {
+    const input = containerEl.querySelector('.task-add-input');
+    const btn   = containerEl.querySelector('.task-add-btn');
+    if (!input || !btn) return;
+    const submit = () => {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      onAddTask(text);
+    };
+    btn.addEventListener('click', submit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+  }
+
+  function _wireDragAndDrop(containerEl) {
+    const list = containerEl.querySelector('.task-list');
+    if (!list) return;
+
+    list.querySelectorAll('.task-row').forEach(row => {
+      row.addEventListener('dragstart', (e) => {
+        _dragFromIdx = parseInt(row.dataset.idx, 10);
+        row.classList.add('dragging');
+        // Firefox needs setData to activate the drag.
+        try { e.dataTransfer.setData('text/plain', String(_dragFromIdx)); } catch (_) {}
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      row.addEventListener('dragend', () => {
+        row.classList.remove('dragging');
+        list.querySelectorAll('.task-row.drop-above, .task-row.drop-below')
+          .forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        _dragFromIdx = null;
+      });
+      row.addEventListener('dragover', (e) => {
+        if (_dragFromIdx === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        // Decide above-vs-below based on cursor position within the row.
+        const rect = row.getBoundingClientRect();
+        const above = (e.clientY - rect.top) < (rect.height / 2);
+        // Clear other indicators in this list.
+        list.querySelectorAll('.task-row.drop-above, .task-row.drop-below')
+          .forEach(r => { if (r !== row) r.classList.remove('drop-above', 'drop-below'); });
+        row.classList.toggle('drop-above',  above);
+        row.classList.toggle('drop-below', !above);
+      });
+      row.addEventListener('dragleave', (e) => {
+        // Only clear if the cursor truly left this row (related target outside).
+        if (!row.contains(e.relatedTarget)) {
+          row.classList.remove('drop-above', 'drop-below');
+        }
+      });
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (_dragFromIdx === null) return;
+        const targetIdx = parseInt(row.dataset.idx, 10);
+        const above = row.classList.contains('drop-above');
+        // Compute the post-removal insertion index.
+        let insertAt = above ? targetIdx : targetIdx + 1;
+        if (_dragFromIdx < insertAt) insertAt -= 1;
+        const fromIdx = _dragFromIdx;
+        _dragFromIdx = null;
+        if (fromIdx !== insertAt) onReorderTask(fromIdx, insertAt);
+      });
+    });
+  }
+
+  function _renderTasksInto(elId, tasks) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = tasksPanelHtml(tasks, elId);
+    _wireAddRow(el);
+    _wireDragAndDrop(el);
+  }
+
+  function refreshTaskPanels(tasks) {
+    if (document.getElementById('sidebar-tasks')) _renderTasksInto('sidebar-tasks', tasks);
+    if (document.getElementById('inline-tasks'))  _renderTasksInto('inline-tasks',  tasks);
+  }
+
+  async function _afterTaskMutation(jsonStr) {
+    try {
+      const tasks = JSON.parse(jsonStr || '[]');
+      refreshTaskPanels(tasks);
+    } catch (e) { console.error('task refresh failed', e); }
+  }
+
+  async function onToggleTask(i) {
+    try { _afterTaskMutation(await window.pywebview.api.toggle_task(i)); }
+    catch (e) { console.error(e); }
+  }
+  async function onMoveTask(i, dir) {
+    try { _afterTaskMutation(await window.pywebview.api.move_task(i, dir)); }
+    catch (e) { console.error(e); }
+  }
+  async function onReorderTask(fromIdx, toIdx) {
+    try { _afterTaskMutation(await window.pywebview.api.reorder_task(fromIdx, toIdx)); }
+    catch (e) { console.error(e); }
+  }
+  async function onRemoveTask(i) {
+    try { _afterTaskMutation(await window.pywebview.api.remove_task(i)); }
+    catch (e) { console.error(e); }
+  }
+  async function onAddTask(text) {
+    if (!text || !text.trim()) return;
+    try { _afterTaskMutation(await window.pywebview.api.add_task(text.trim())); }
+    catch (e) { console.error(e); }
   }
 
   function segClass(status) {
@@ -584,23 +937,83 @@
       .replace(/'/g, '&#39;');
   }
 
+  /* ── Lightweight markdown renderer ──
+     Handles what the coach prompts actually emit: headings (#–####),
+     bold (**), italic (*), inline code (`), links ([](...)), and
+     bullet/numbered lists. Block-level: paragraphs split on blank lines.
+     Inline code is extracted before bold/italic regex so its content
+     is never reformatted. Hrefs are sanitised to http(s)/mailto only. */
+
+  function _sanitizeHref(href) {
+    href = String(href || '').trim();
+    if (/^(https?:|mailto:)/i.test(href)) return href;
+    if (/^[\/.#?]/.test(href)) return href;  // relative or fragment
+    return '#';
+  }
+
+  function renderInline(text) {
+    let s = escapeHtml(text || '');
+    // Extract code spans first so their innards aren't bolded/italicised.
+    const codes = [];
+    s = s.replace(/`([^`]+)`/g, (_m, code) => {
+      codes.push('<code>' + code + '</code>');
+      return '\x00C' + (codes.length - 1) + '\x00';
+    });
+    // Links: [label](url). Label is already HTML-escaped; sanitise href.
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,
+      (_m, label, url) =>
+        '<a href="' + _sanitizeHref(url) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
+    // Bold: ** or __
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    // Italic: * or _ (avoid mid-word underscores like file_name).
+    s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?=[^*\w]|$)/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^_\w])_([^_\n]+)_(?=[^_\w]|$)/g, '$1<em>$2</em>');
+    // Restore code spans
+    s = s.replace(/\x00C(\d+)\x00/g, (_m, idx) => codes[parseInt(idx, 10)]);
+    return s;
+  }
+
+  function _renderBlock(block) {
+    block = block.replace(/^\s+|\s+$/g, '');
+    if (!block) return '';
+    // Headings (# … ######) — popup feels cleaner if # maps to h2.
+    const h = block.match(/^(#{1,6})\s+(.+)$/);
+    if (h && !h[2].includes('\n')) {
+      const level = Math.min(4, h[1].length + 1);
+      return '<h' + level + '>' + renderInline(h[2]) + '</h' + level + '>';
+    }
+    const lines = block.split('\n');
+    // Unordered list — every line starts with - or *
+    if (lines.length > 0 && lines.every(l => /^[-*]\s+/.test(l))) {
+      const items = lines.map(l => '<li>' + renderInline(l.replace(/^[-*]\s+/, '')) + '</li>').join('');
+      return '<ul>' + items + '</ul>';
+    }
+    // Ordered list — every line starts with N.
+    if (lines.length > 0 && lines.every(l => /^\d+\.\s+/.test(l))) {
+      const items = lines.map(l => '<li>' + renderInline(l.replace(/^\d+\.\s+/, '')) + '</li>').join('');
+      return '<ol>' + items + '</ol>';
+    }
+    // Paragraph — single newlines become <br>.
+    return '<p>' + lines.map(renderInline).join('<br>') + '</p>';
+  }
+
+  function renderMarkdown(text) {
+    if (!text || !String(text).trim()) return '';
+    return String(text).split(/\n\s*\n/).map(_renderBlock).filter(Boolean).join('');
+  }
+
   function briefingHtml(text, variant) {
     if (!text || !text.trim()) return '';
     const parts = text.split(/\n---TREAT---\n?/);
     const briefingText = parts[0].trim();
     const treatText = parts[1] ? parts[1].trim() : '';
 
-    function toParagraphs(t) {
-      return t.split(/\n\s*\n/).map(p =>
-        '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>'
-      ).join('');
-    }
-
     const cls = variant === 'short' ? 'briefing short' : 'briefing';
     const labelText = variant === 'short' ? 'Quick Note' : 'Coach Briefing';
     let html = '<div class="' + cls + '">' +
       '<div class="briefing-label">' + labelText + '</div>' +
-      toParagraphs(briefingText) + '</div>';
+      renderMarkdown(briefingText) + '</div>';
 
     if (treatText) {
       const treatLabel = variant === 'plan' ? 'Reading for later' : 'Back from break?';
@@ -613,34 +1026,22 @@
     const lines = treatText.split('\n');
     const title = lines[0].trim();
     const body = lines.slice(1).join('\n').trim();
-    function toP(t) {
-      return t.split(/\n\s*\n/).map(p =>
-        '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>'
-      ).join('');
-    }
     return '<div class="' + cls + '">' +
       '<div class="treat-label">' + label + '</div>' +
-      '<div class="treat-title">' + escapeHtml(title) + '</div>' +
-      toP(body) + '</div>';
+      '<div class="treat-title">' + renderInline(title) + '</div>' +
+      renderMarkdown(body) + '</div>';
   }
 
   function appendTreatPanel(container, treatText, label) {
     const lines = treatText.split('\n');
+    const title = lines[0].trim();
+    const body = lines.slice(1).join('\n').trim();
     const wrap = document.createElement('div');
     wrap.className = 'treat';
-    const lbl = document.createElement('div');
-    lbl.className = 'treat-label';
-    lbl.textContent = label;
-    wrap.appendChild(lbl);
-    const ttl = document.createElement('div');
-    ttl.className = 'treat-title';
-    ttl.textContent = lines[0].trim();
-    wrap.appendChild(ttl);
-    lines.slice(1).join('\n').trim().split(/\n\s*\n/).forEach(para => {
-      const p = document.createElement('p');
-      p.textContent = para.trim();
-      wrap.appendChild(p);
-    });
+    wrap.innerHTML =
+      '<div class="treat-label">' + escapeHtml(label) + '</div>' +
+      '<div class="treat-title">' + renderInline(title) + '</div>' +
+      renderMarkdown(body);
     container.appendChild(wrap);
   }
 
@@ -697,7 +1098,7 @@
       if (!text) return '';
       return '<div class="standup-block">' +
         '<div class="standup-label">' + label + '</div>' +
-        '<div class="standup-text">' + escapeHtml(text) + '</div>' +
+        '<div class="standup-text">' + renderInline(text) + '</div>' +
         '<button class="copy-btn" onclick=\'copyToClipboard(' + JSON.stringify(text) + ', this)\'>Copy</button>' +
         '</div>';
     }
@@ -738,13 +1139,11 @@
       '<span class="time">' + d.time + '</span>' +
       '</div>';
 
-    // Inline goals (hidden on ultrawide via CSS)
-    if (d.supporting_tasks && d.supporting_tasks.length) {
-      html += '<div class="goals-inline">' +
-        '<div class="section-label">Goals</div>' +
-        '<ul class="goals-list">' + goalsListHtml(d.supporting_tasks) + '</ul>' +
-        '</div>';
-    }
+    // Inline tasks panel (hidden when the sidebar is showing — see media queries).
+    html += '<div class="goals-inline">' +
+      '<div class="section-label">Tasks</div>' +
+      '<div id="inline-tasks"></div>' +
+      '</div>';
 
     html += coachErrorHtml(d.coach_error);
     html += briefingHtml(d.briefing, 'short');
@@ -759,7 +1158,7 @@
         (p.drifted > 0 ? ' · ' + p.drifted + ' off-plan' : '') + '</div>';
 
       if (d.ended_block) {
-        html += '<div class="current-task">Last: ' + d.ended_block.task + '</div>' +
+        html += '<div class="current-task">Last: ' + renderInline(d.ended_block.task) + '</div>' +
           '<span class="q-badge" style="background:' + d.ended_block.quadrant_color + '18;color:' + d.ended_block.quadrant_color + ';">' +
           '<span class="q-dot" style="background:' + d.ended_block.quadrant_color + ';"></span>' +
           d.ended_block.quadrant + ' · ' + d.ended_block.quadrant_label + '</span>';
@@ -783,13 +1182,11 @@
       '<span class="time">' + d.time + '</span>' +
       '</div>';
 
-    // Inline goals (hidden on ultrawide via CSS)
-    if (d.supporting_tasks && d.supporting_tasks.length) {
-      html += '<div class="goals-inline">' +
-        '<div class="section-label">Goals</div>' +
-        '<ul class="goals-list">' + goalsListHtml(d.supporting_tasks) + '</ul>' +
-        '</div>';
-    }
+    // Inline tasks panel (hidden when the sidebar is showing — see media queries).
+    html += '<div class="goals-inline">' +
+      '<div class="section-label">Tasks</div>' +
+      '<div id="inline-tasks"></div>' +
+      '</div>';
 
     html += coachErrorHtml(d.coach_error);
     html += briefingHtml(d.briefing, 'long');
@@ -798,13 +1195,13 @@
 
     if (d.plan_loaded) {
       const p = d.progress;
-      html += '<div class="section-label">Today: ' + d.main_goal + '</div>' +
+      html += '<div class="section-label">Today: ' + renderInline(d.main_goal) + '</div>' +
         '<div class="progress-bar">' + progressBarHtml(d.blocks) + '</div>' +
         '<div class="progress-text">' + p.done + ' of ' + p.total + ' blocks · ' + p.on_plan + ' on-plan · ' + p.drifted + ' drifted</div>' +
         '<div class="block-grid">' + blockGridHtml(d.blocks) + '</div>';
 
       if (d.ended_block) {
-        html += '<div class="current-task">Recent focus: ' + d.ended_block.task + '</div>' +
+        html += '<div class="current-task">Recent focus: ' + renderInline(d.ended_block.task) + '</div>' +
           '<span class="q-badge" style="background:' + d.ended_block.quadrant_color + '18;color:' + d.ended_block.quadrant_color + ';">' +
           '<span class="q-dot" style="background:' + d.ended_block.quadrant_color + ';"></span>' +
           d.ended_block.quadrant + ' · ' + d.ended_block.quadrant_label + '</span>';
@@ -840,16 +1237,14 @@
     html += '<div class="startup-greeting">' + greeting() + ' — here\'s what\'s on today</div>';
 
     if (d.plan_loaded && d.main_goal) {
-      html += '<div class="startup-goal">' + d.main_goal + '</div>';
+      html += '<div class="startup-goal">' + renderInline(d.main_goal) + '</div>';
     }
 
-    // Goals — always shown, prominently
-    if (d.supporting_tasks && d.supporting_tasks.length) {
-      html += '<div class="goals-inline" style="margin-bottom:24px;">' +
-        '<div class="section-label">Supporting Goals</div>' +
-        '<ul class="goals-list">' + goalsListHtml(d.supporting_tasks) + '</ul>' +
-        '</div>';
-    }
+    // Tasks — inline panel for laptop screens (sidebar takes over from 1100px+).
+    html += '<div class="goals-inline" style="margin-bottom:24px;">' +
+      '<div class="section-label">Tasks</div>' +
+      '<div id="inline-tasks"></div>' +
+      '</div>';
 
     html += '<div class="nudge startup">' + d.nudge + '</div>';
 
@@ -878,13 +1273,6 @@
       const shell = document.getElementById('shell');
       shell.style.opacity = '1';
 
-      // Populate sidebar goals (visible on ultrawide)
-      if (d.supporting_tasks && d.supporting_tasks.length) {
-        document.getElementById('sidebar-goals').innerHTML = goalsListHtml(d.supporting_tasks);
-      } else {
-        document.getElementById('sidebar').style.display = 'none';
-      }
-
       const main = document.getElementById('main');
       const bar  = document.getElementById('timer-bar');
 
@@ -899,6 +1287,9 @@
         bar.classList.add('long');
         startTimer(900);
       }
+
+      // Populate the task panels (sidebar + inline mirror; CSS shows whichever fits).
+      refreshTaskPanels(d.tasks || []);
 
       // Wire goal chat input
       const goalInput = document.getElementById('goal-input');

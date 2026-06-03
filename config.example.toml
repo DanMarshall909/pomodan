@@ -34,6 +34,12 @@ day_planner_hour = 9
 day_planner_minute = 0
 day_planner_weekdays_only = true
 
+# Daily reflect fires once per weekday at this time. Drafts an end-of-day retro
+# (writes to C:\code\ai-rules\drafts\daily-reflect-YYYY-MM-DD.md) for review next morning.
+daily_reflect_hour = 17
+daily_reflect_minute = 0
+daily_reflect_weekdays_only = true
+
 # Only fire breaks inside this window.
 work_hour_start = 9
 work_hour_end = 17

@@ -33,6 +33,7 @@ def run(cfg: Config, app_entry: Path) -> None:
     """Blocking loop. Call from a daemon thread."""
     last_key: str | None = None
     last_planner_date: str | None = None
+    last_reflect_date: str | None = None
 
     while True:
         now = datetime.now()
@@ -49,6 +50,14 @@ def run(cfg: Config, app_entry: Path) -> None:
                 if not cfg.schedule.day_planner_weekdays_only or now.weekday() < 5:
                     last_planner_date = today
                     _launch(app_entry, "--plan")
+
+            # Daily reflect (once per day at the configured time)
+            if (h == cfg.schedule.daily_reflect_hour
+                    and m == cfg.schedule.daily_reflect_minute
+                    and last_reflect_date != today):
+                if not cfg.schedule.daily_reflect_weekdays_only or now.weekday() < 5:
+                    last_reflect_date = today
+                    _launch(app_entry, "--reflect")
 
             # Break schedule (only within work hours, and not silenced)
             if (cfg.schedule.work_hour_start <= h < cfg.schedule.work_hour_end

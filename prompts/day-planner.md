@@ -50,9 +50,9 @@ Write `{{ plan_file }}` with exactly this structure:
 [chosen main goal, one sentence with context]
 
 ## Supporting Tasks
-- [supporting task 1]
-- [supporting task 2]
-- [supporting task 3, optional]
+- [ ] [supporting task 1]
+- [ ] [supporting task 2]
+- [ ] [supporting task 3, optional]
 
 ## Time Blocks
 
@@ -95,4 +95,4 @@ After the plan summary, add exactly this separator on its own line:
 
 `---TREAT---`
 
-Then write a short original article — 3–5 paragraphs — to save for when the session winds down. Write it yourself; don't recommend something to read elsewhere. Same brief as the long-break treat: counterintuitive engineering ideas, computing history, cognitive science, elegant algorithms, or philosophy of building things. Loosely related to today's work but varied across sessions. Warm, curious, direct — like a well-read colleague sharing something fascinating. Give it a short plain-text title on the first line (no markdown heading).
+Then write a short original article — **1–2 short paragraphs** — to save for when the session winds down. Write it yourself; don't recommend something to read elsewhere. Same brief as the long-break treat: counterintuitive engineering ideas, computing history, cognitive science, elegant algorithms, or philosophy of building things. Loosely related to today's work but varied across sessions. Warm, curious, direct — like a well-read colleague sharing something fascinating. Keep it tight — wind-down reading, not long-form. Give it a short plain-text title on the first line (no markdown heading).
